@@ -1,0 +1,68 @@
+package org.iftikar.di
+
+import org.freedesktop.dbus.connections.impl.DBusConnection
+import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
+import org.freedesktop.dbus.errors.ServiceUnknown
+import org.freedesktop.dbus.errors.UnknownInterface
+import org.freedesktop.dbus.errors.UnknownMethod
+import org.freedesktop.dbus.errors.UnknownObject
+import org.freedesktop.dbus.interfaces.Properties
+import org.iftikar.display_config.DisplayController
+import org.iftikar.display_config.KDEDisplayController
+import org.iftikar.power_profile.PowerProfileConfiguration
+import org.iftikar.power_profile.PowerProfileEndpoint
+import org.iftikar.power_profile.endpoints
+
+object DependencyInjection {
+
+    fun provideSystemBus(): DBusConnection =
+        DBusConnectionBuilder.forSystemBus().build()
+
+    fun provideEndpoint(
+        systemBus: DBusConnection
+    ): PowerProfileEndpoint {
+        println("Ran once")
+
+        for (endpoint in endpoints) {
+            try {
+                val proxy = systemBus.getRemoteObject(
+                    endpoint.busName,
+                    endpoint.objectPath,
+                    Properties::class.java
+                )
+
+                val properties = proxy.GetAll(endpoint.interfaceName)
+                val activeProfile =
+                    properties["ActiveProfile"]?.value as? String
+
+                if (activeProfile != null) {
+                    println("Using endpoint: $endpoint")
+                    return endpoint
+                }
+
+            } catch (_: UnknownMethod) {
+                println("Endpoint unavailable: ${endpoint.objectPath}")
+            } catch (_: UnknownObject) {
+                println("Object not found: ${endpoint.objectPath}")
+            } catch (_: UnknownInterface) {
+                println("Interface not found: ${endpoint.interfaceName}")
+            } catch (_: ServiceUnknown) {
+                println("Service not found: ${endpoint.busName}")
+            }
+        }
+
+        error("No compatible power-profiles-daemon endpoint found")
+    }
+
+    fun providePowerProfileConfiguration(systemBus: DBusConnection) = PowerProfileConfiguration(systemBus)
+}
+
+abstract class RepositoryInjection {
+    abstract fun bindDisplayController(impl: KDEDisplayController): DisplayController
+}
+
+class BindRepositoryInjection : RepositoryInjection() {
+    override fun bindDisplayController(impl: KDEDisplayController): DisplayController {
+        return impl
+    }
+}
