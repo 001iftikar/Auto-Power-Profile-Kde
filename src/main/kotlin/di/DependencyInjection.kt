@@ -7,21 +7,30 @@ import org.freedesktop.dbus.errors.UnknownInterface
 import org.freedesktop.dbus.errors.UnknownMethod
 import org.freedesktop.dbus.errors.UnknownObject
 import org.freedesktop.dbus.interfaces.Properties
+import org.iftikar.PowerObserve
 import org.iftikar.display_config.DisplayController
 import org.iftikar.display_config.KDEDisplayController
+import org.iftikar.performance_app.PerformanceApp
 import org.iftikar.power_profile.PowerProfileConfiguration
 import org.iftikar.power_profile.PowerProfileEndpoint
 import org.iftikar.power_profile.endpoints
 
 object DependencyInjection {
 
-    fun provideSystemBus(): DBusConnection =
-        DBusConnectionBuilder.forSystemBus().build()
+    fun provideSystemBus(): DBusConnection {
+        println("Initializing System Bus for power observation")
+       return DBusConnectionBuilder.forSystemBus().build()
+    }
+    fun provideSessionBus(): DBusConnection  {
+        println("Initializing Session Bus for KWin")
+        return DBusConnectionBuilder.forSessionBus().build()
+    }
+    fun providePowerObserve(systemBus: DBusConnection) = PowerObserve(systemBus)
 
     fun provideEndpoint(
         systemBus: DBusConnection
     ): PowerProfileEndpoint {
-        println("Ran once")
+        println("Finding endpoint to switch power profile")
 
         for (endpoint in endpoints) {
             try {
@@ -54,7 +63,15 @@ object DependencyInjection {
         error("No compatible power-profiles-daemon endpoint found")
     }
 
-    fun providePowerProfileConfiguration(systemBus: DBusConnection) = PowerProfileConfiguration(systemBus)
+    fun providePowerProfileConfiguration(systemBus: DBusConnection): PowerProfileConfiguration {
+        println("Initializing Power Profile Configuration")
+        return PowerProfileConfiguration(systemBus)
+    }
+
+    fun providePerformanceApp(): PerformanceApp {
+        println("Initializing class OpenedWindows")
+        return PerformanceApp()
+    }
 }
 
 abstract class RepositoryInjection {
