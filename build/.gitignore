@@ -1,1 +1,10 @@
-!install/**
+# 1. Ignore everything inside build/
+*
+
+# 2. Allow traversing into install/, but ignore everything inside it by default
+!install/
+install/*
+
+# 3. Allow traversing into install/bin/ and include everything inside it
+!install/bin/
+!install/bin/**
