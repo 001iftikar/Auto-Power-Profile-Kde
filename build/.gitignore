@@ -5,6 +5,10 @@
 !install/
 install/*
 
-# 3. Allow traversing into install/bin/ and include everything inside it
-!install/bin/
-!install/bin/**
+# 3. Allow traversing into install/auto-power-profile-kde/, ignore its other subdirs (like lib/)
+!install/auto-power-profile-kde/
+install/auto-power-profile-kde/*
+
+# 4. Allow traversing into bin/ and include everything inside it
+!install/auto-power-profile-kde/bin/
+!install/auto-power-profile-kde/bin/**
