@@ -1,14 +1,6 @@
-# 1. Ignore everything inside build/
+# Ignore everything inside build/
 *
 
-# 2. Allow traversing into install/, but ignore everything inside it by default
+# Allow traversing into install/ and include everything inside it
 !install/
-install/*
-
-# 3. Allow traversing into install/auto-power-profile-kde/, ignore its other subdirs (like lib/)
-!install/auto-power-profile-kde/
-install/auto-power-profile-kde/*
-
-# 4. Allow traversing into bin/ and include everything inside it
-!install/auto-power-profile-kde/bin/
-!install/auto-power-profile-kde/bin/**
+!install/**
