@@ -12,6 +12,7 @@ interface KWinScripting : DBusInterface {
     ): Int
 
     fun unloadScript(pluginName: String): Boolean
+    fun isScriptLoaded(pluginName: String): Boolean
 }
 
 @DBusInterfaceName("org.kde.kwin.Script")

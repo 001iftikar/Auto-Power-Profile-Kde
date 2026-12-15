@@ -1,6 +1,0 @@
-# Ignore everything inside build/
-*
-
-# Allow traversing into install/ and include everything inside it
-!install/
-!install/**

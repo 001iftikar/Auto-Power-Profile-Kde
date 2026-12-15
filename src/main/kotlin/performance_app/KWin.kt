@@ -5,6 +5,9 @@ import org.iftikar.config.AppConfig
 import org.iftikar.power_profile.PowerProfileConfiguration
 import java.nio.file.Files
 import java.nio.file.Path
+import org.freedesktop.dbus.exceptions.DBusException
+import org.freedesktop.dbus.exceptions.DBusExecutionException
+import java.util.concurrent.TimeUnit
 
 class KWin(
     private val sessionBus: DBusConnection, val performanceApp: PerformanceApp,
@@ -20,11 +23,7 @@ class KWin(
     }
 
     // Get a proxy to KWin's scripting manager.
-    val kwinScripting = sessionBus.getRemoteObject(
-        "org.kde.KWin",
-        "/Scripting",
-        KWinScripting::class.java
-    ) ?: error("KWin Scripting not found.")
+    val kwinScripting = waitForKWin()
     // Ask KWin to load your JavaScript.\
 
     val scriptId: Int = loadScript("auto-power-profile-kde").also {
@@ -75,5 +74,45 @@ class KWin(
         } else {
             return scriptId
         }
+    }
+
+
+
+    private fun waitForKWin(): KWinScripting {
+        val timeout = TimeUnit.SECONDS.toNanos(30)
+        val deadline = System.nanoTime() + timeout
+
+        var lastError: Throwable? = null
+
+        println("Waiting for KWin scripting interface...")
+
+        while (System.nanoTime() < deadline) {
+            try {
+                val scripting = sessionBus.getRemoteObject(
+                    "org.kde.KWin",
+                    "/Scripting",
+                    KWinScripting::class.java
+                )
+
+                // Actual D-Bus readiness check
+                scripting.isScriptLoaded("auto-power-profile-kde")
+
+                println("KWin scripting interface is ready!")
+
+                return scripting
+
+            } catch (e: DBusException) {
+                lastError = e
+            } catch (e: DBusExecutionException) {
+                lastError = e
+            }
+
+            Thread.sleep(500)
+        }
+
+        throw IllegalStateException(
+            "KWin scripting interface did not become available within 30 seconds.",
+            lastError
+        )
     }
 }
