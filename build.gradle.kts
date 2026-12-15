@@ -4,7 +4,16 @@ plugins {
 }
 
 application {
+    applicationName = "auto-power-profile-kde"
     mainClass.set("org.iftikar.MainKt")
+    applicationDefaultJvmArgs = listOf(
+        "-Xms16m",
+        "-Xmx96m",
+        "-XX:+UseSerialGC",
+        "-Xss512k",
+        "-XX:CICompilerCount=2",
+        "-XX:ReservedCodeCacheSize=48m"
+    )
 }
 group = "org.iftikar"
 version = "1.0-SNAPSHOT"
@@ -22,6 +31,14 @@ dependencies {
 
 kotlin {
     jvmToolchain(21)
+}
+
+distributions {
+    main {
+        contents {
+            exclude("**/*.bat")
+        }
+    }
 }
 
 tasks.test {

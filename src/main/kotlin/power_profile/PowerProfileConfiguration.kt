@@ -18,7 +18,10 @@ class PowerProfileConfiguration(
         )
         val properties = propertiesProxy.GetAll(endpoint.interfaceName)
         val activeProfile = properties["ActiveProfile"]?.value as? String ?: error("Active Profile key not found")
-        if (activeProfile.lowercase() == profile) return
+        if (activeProfile.lowercase() == profile) {
+            println("Power Profile Already Applied, Skipping!")
+            return
+        }
         propertiesProxy.Set(
             endpoint.interfaceName,
             "ActiveProfile",

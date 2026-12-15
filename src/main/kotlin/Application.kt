@@ -8,6 +8,8 @@ import java.util.concurrent.CountDownLatch
 
 class Application {
     val shutdownLatch = CountDownLatch(1)
+    val configLoader = DependencyInjection.provideConfigLoader()
+    val appConfig = configLoader.loadConfig()
     val performanceApp = DependencyInjection.providePerformanceApp()
     val systemBus = DependencyInjection.provideSystemBus()
     val powerObserve = DependencyInjection.providePowerObserve(systemBus)
@@ -20,8 +22,10 @@ class Application {
     )
 
     // Performance App
+    val performanceApps = appConfig.performanceApps
     val sessionBus = DependencyInjection.provideSessionBus()
-    val kwin = KWin(sessionBus, performanceApp, powerProfileConfiguration)
+    val kwin = KWin(sessionBus, performanceApp, appConfig, powerProfileConfiguration)
+
     init {
         Runtime.getRuntime().addShutdownHook(
             Thread({
@@ -31,13 +35,14 @@ class Application {
             }, "shutdown-hook")
         )
     }
+
     fun run() {
         kwin.run()
         powerObserve.observe(onSignalChange = { isRunningOnAC ->
             performanceApp.apply { isOnline = isRunningOnAC }
             var performanceNeeded = false
             val runningApps = performanceApp.openedWindows
-            performanceApp.performanceApps.forEach { app ->
+            performanceApps.forEach { app ->
                 val currentApp = runningApps[app]
                 if (currentApp != null) {
                     if (currentApp.isNotEmpty()) {
@@ -48,14 +53,14 @@ class Application {
             when (isRunningOnAC) {
                 true -> {
                     println("Running on AC")
-                    val profile = if (performanceNeeded) "performance" else "balanced"
-                    systemConfigurationController.applyPowerConfiguration(profile, "1920x1080@144", 100)
+                    val profile = if (performanceNeeded) appConfig.profiles.acWithPerformanceApp else appConfig.profiles.acWithoutPerformanceApp
+                    systemConfigurationController.applyPowerConfiguration(profile, appConfig.display.ac.mode, appConfig.display.ac.brightness)
                 }
 
                 false -> {
                     println("Running on Battery")
-                    val profile =  if (performanceNeeded) "balanced" else "power-saver"
-                    systemConfigurationController.applyPowerConfiguration(profile, "1920x1080@60", 50)
+                    val profile = if (performanceNeeded) appConfig.profiles.batteryWithPerformanceApp else appConfig.profiles.batteryWithoutPerformanceApp
+                    systemConfigurationController.applyPowerConfiguration(profile, appConfig.display.battery.mode, appConfig.display.battery.brightness)
                 }
             }
         }
@@ -64,10 +69,29 @@ class Application {
     }
 
     fun terminate() {
-        kwin.unload()
-        sessionBus.close()
-        println("Session Bus closed")
-        systemBus.close()
-        println("System Bus closed")
+        try {
+            val unloaded = kwin.unload("auto-power-profile-kde")
+            if (unloaded) {
+                println("KWin Script Unloaded.")
+            } else {
+                println("Failed to Unload the Script.")
+            }
+        } catch (ex: Exception) {
+            ex.printStackTrace()
+        }
+
+        try {
+            sessionBus.close()
+            println("Session Bus closed")
+        } catch (ex: Exception) {
+            ex.printStackTrace()
+        }
+
+        try {
+            systemBus.close()
+            println("System Bus closed")
+        } catch (ex: Exception) {
+            ex.printStackTrace()
+        }
     }
 }

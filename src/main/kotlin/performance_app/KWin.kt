@@ -1,11 +1,16 @@
 package org.iftikar.performance_app
 
 import org.freedesktop.dbus.connections.impl.DBusConnection
+import org.iftikar.config.AppConfig
 import org.iftikar.power_profile.PowerProfileConfiguration
 import java.nio.file.Files
 import java.nio.file.Path
 
-class KWin(private val sessionBus: DBusConnection, val performanceApp: PerformanceApp, private val powerProfileConfiguration: PowerProfileConfiguration) {
+class KWin(
+    private val sessionBus: DBusConnection, val performanceApp: PerformanceApp,
+    private val appConfig: AppConfig,
+    private val powerProfileConfiguration: PowerProfileConfiguration
+) {
     val scriptFile: Path = Path.of(
         "kwin/auto-power-profile-kde/contents/code/main.js"
     ).toAbsolutePath().normalize().also {
@@ -13,20 +18,18 @@ class KWin(private val sessionBus: DBusConnection, val performanceApp: Performan
             "KWin script not found: $it"
         }
     }
+
     // Get a proxy to KWin's scripting manager.
     val kwinScripting = sessionBus.getRemoteObject(
         "org.kde.KWin",
         "/Scripting",
         KWinScripting::class.java
     ) ?: error("KWin Scripting not found.")
-    // Ask KWin to load your JavaScript.
+    // Ask KWin to load your JavaScript.\
 
-    val scriptId = kwinScripting.loadScript(
-        scriptFile.toString(),
-        "auto-power-profile-kde"
-    ).also {
+    val scriptId: Int = loadScript("auto-power-profile-kde").also {
         check(it >= 0) {
-            "KWin script is already loaded or could not be registered."
+            "KWin script could not be loaded."
         }
     }
     val kwinScript = sessionBus.getRemoteObject(
@@ -41,7 +44,7 @@ class KWin(private val sessionBus: DBusConnection, val performanceApp: Performan
         )
         sessionBus.exportObject(
             "/io/github/iftikar/AutoPowerProfileKDE",
-            KWinTrackerService(performanceApp, powerProfileConfiguration)
+            KWinTrackerService(performanceApp, appConfig, powerProfileConfiguration)
         )
         println("KWin tracker D-Bus service registered")
 
@@ -49,10 +52,28 @@ class KWin(private val sessionBus: DBusConnection, val performanceApp: Performan
         println("KWin script started. ID: $scriptId")
     }
 
-    fun unload() {
-        kwinScripting.unloadScript(
-            "auto-power-profile-kde"
+    fun unload(pluginName: String): Boolean {
+        return kwinScripting.unloadScript(
+            pluginName = pluginName
         )
-        println("KWin Script unloaded")
+    }
+
+    private fun loadScript(pluginName: String): Int {
+        println("Loading KWin script recursively until the already loaded script is unloaded.")
+        val scriptId: Int = kwinScripting.loadScript(
+            scriptFile.toString(),
+            pluginName
+        )
+
+        if (scriptId == -1) {
+            val unloaded = unload(pluginName)
+            check(unloaded) {
+                "KWin reported the script as loaded, but unloading failed."
+            }
+
+            return loadScript(pluginName)
+        } else {
+            return scriptId
+        }
     }
 }

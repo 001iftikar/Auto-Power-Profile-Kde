@@ -2,11 +2,14 @@ package org.iftikar.performance_app
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import org.iftikar.config.AppConfig
 import org.iftikar.json.WindowInfo
 import org.iftikar.power_profile.PowerProfileConfiguration
+import kotlin.collections.mutableSetOf
 
 class KWinTrackerService(
     val performanceApp: PerformanceApp,
+    val appConfig: AppConfig,
     private val powerProfileConfiguration: PowerProfileConfiguration
 ) : KWinTracker {
 
@@ -21,23 +24,33 @@ class KWinTrackerService(
         appId: String
     ): Boolean {
         println("Window opened: $appId ($windowId)")
+        if (!appConfig.performanceApps.contains(appId)) {
+            println("Since this app is not registered as performance app, we are gonna ignore it.")
+            return true
+        }
         performanceApp.apply {
             if (openedWindows[appId] == null) {
                 openedWindows[appId] = mutableSetOf(windowId)
-                if (performanceApps.contains(appId)) {
-                    val profile = if (performanceApp.isOnline!!) "performance" else "balanced"
+                if (appConfig.performanceApps.contains(appId)) {
+                    val profile =
+                        if (performanceApp.isOnline!!) appConfig.profiles.acWithPerformanceApp else appConfig.profiles.batteryWithPerformanceApp
                     powerProfileConfiguration.setProfile(profile)
                 }
-                openedWindows[appId]!!.add(windowId)
+                openedWindows
+                    .getOrPut(appId) { mutableSetOf() }
+                    .add(windowId)
             } else {
-                if (performanceApp.performanceApps.contains(appId)) {
+                if (appConfig.performanceApps.contains(appId)) {
                     if (performanceApp.openedWindows[appId]!!.isNotEmpty()) {
                         openedWindows[appId]!!.add(windowId)
                         return true
                     }
-                    val profile = if (performanceApp.isOnline!!) "performance" else "balanced"
+                    val profile =
+                        if (performanceApp.isOnline!!) appConfig.profiles.acWithPerformanceApp else appConfig.profiles.batteryWithPerformanceApp
                     powerProfileConfiguration.setProfile(profile)
-                    openedWindows[appId]!!.add(windowId)
+                    openedWindows
+                        .getOrPut(appId) { mutableSetOf() }
+                        .add(windowId)
                 }
             }
         }
@@ -49,22 +62,33 @@ class KWinTrackerService(
         appId: String
     ): Boolean {
         println("Window closed: $appId ($windowId)")
-        performanceApp.apply {
-            openedWindows[appId]!!.remove(windowId)
+
+        if (!appConfig.performanceApps.contains(appId)) {
+            println("Since this app is not registered as performance app, we are gonna ignore it.")
+            return true
         }
 
-        if (!performanceApp.performanceApps.contains(appId)) return true
-        var shouldChangeProfile = false
-        for (app in performanceApp.performanceApps) {
-            if (performanceApp.openedWindows[app]!!.isNotEmpty()) {
-                return true
-            } else {
-                shouldChangeProfile = true
+        performanceApp.openedWindows[appId]?.let { windowIds ->
+            windowIds.remove(windowId)
+
+            if (windowIds.isEmpty()) {
+                performanceApp.openedWindows.remove(appId)
             }
         }
 
-        if (shouldChangeProfile) {
-            val profile = if (performanceApp.isOnline!!) "balanced" else "power-saver"
+        val hasRunningPerformanceApp = appConfig.performanceApps.any { app ->
+            !performanceApp.openedWindows[app].isNullOrEmpty()
+        }
+
+        if (!hasRunningPerformanceApp) {
+            println("No performance app running")
+
+            val profile = if (performanceApp.isOnline!!) {
+                appConfig.profiles.acWithoutPerformanceApp
+            } else {
+                appConfig.profiles.batteryWithoutPerformanceApp
+            }
+
             powerProfileConfiguration.setProfile(profile)
         }
 
@@ -83,16 +107,18 @@ class KWinTrackerService(
             object : TypeToken<List<WindowInfo>>() {}.type
         )
 
-        performanceApp.apply {
-            if (windows.isNotEmpty()) {
-                windows.forEach { windowInfo ->
-                    if (openedWindows[windowInfo.windowName] == null) {
-                        openedWindows[windowInfo.windowName] = mutableSetOf()
-                    }
-                    openedWindows[windowInfo.windowName]!!.add(windowInfo.windowId)
-                }
+        val updatedWindows = mutableMapOf<String, MutableSet<String>>()
+        for ((windowId, windowName) in windows) {
+            if (!appConfig.performanceApps.contains(windowName)) {
+                continue
+            } else {
+                updatedWindows
+                    .getOrPut(windowName) { mutableSetOf() }
+                    .add(windowId)
             }
         }
+        println(updatedWindows.toString())
+        performanceApp.openedWindows = updatedWindows
         return true
     }
 }

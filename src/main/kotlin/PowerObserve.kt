@@ -28,8 +28,10 @@ class PowerObserve(val systemBus: DBusConnection) {
                     Properties.PropertiesChanged::class.java,
                     powerDevice
                 ) { signal ->
-                    val online = signal.propertiesChanged["Online"]?.value as? Boolean ?: error("Property Not Found. Class ${this.javaClass.name}. Line: 33")
-                    onSignalChange(online)
+                    val online = signal.propertiesChanged["Online"]?.value as? Boolean
+                    if (online != null) {
+                        onSignalChange(online)
+                    }
                 }
                 val initialProperties = powerDevice.GetAll("org.freedesktop.UPower.Device")
                 val initialOnline = initialProperties["Online"]?.value as? Boolean

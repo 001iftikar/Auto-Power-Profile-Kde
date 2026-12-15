@@ -8,6 +8,7 @@ import org.freedesktop.dbus.errors.UnknownMethod
 import org.freedesktop.dbus.errors.UnknownObject
 import org.freedesktop.dbus.interfaces.Properties
 import org.iftikar.PowerObserve
+import org.iftikar.config.ConfigLoader
 import org.iftikar.display_config.DisplayController
 import org.iftikar.display_config.KDEDisplayController
 import org.iftikar.performance_app.PerformanceApp
@@ -17,6 +18,10 @@ import org.iftikar.power_profile.endpoints
 
 object DependencyInjection {
 
+    fun provideConfigLoader(): ConfigLoader {
+        println("Initializing Config Loader")
+        return ConfigLoader()
+    }
     fun provideSystemBus(): DBusConnection {
         println("Initializing System Bus for power observation")
        return DBusConnectionBuilder.forSystemBus().build()
